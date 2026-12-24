@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mini RAG Playground — Ezsites</title>
+<meta name="description" content="See how retrieval-augmented generation works: chunk documents, retrieve with BM25, and get extractive answers with citations — fully in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#f4f1ea;color:#1c1a2e}
+header{padding:20px 5vw;display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:2px solid #1c1a2e;background:#fff}
+.logo{font-family:Fraunces,serif;font-weight:900;font-size:clamp(24px,4vw,38px)}.logo span{color:#4f46e5}.logo small{display:block;font-family:Inter;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#6b6884}
+.pill{border:2px solid #1c1a2e;border-radius:999px;padding:8px 14px;font-weight:800;white-space:nowrap;background:#e0e7ff}
+main{max-width:1240px;margin:auto;padding:30px 20px 50px}h1{font-family:Fraunces,serif;font-size:clamp(36px,6vw,64px);line-height:1;margin:6px 0}h1 em{color:#4f46e5}
+.sub{line-height:1.65;max-width:760px;color:#44415e}
+.pipeline{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0;font-family:"JetBrains Mono",monospace;font-size:13px}
+.pipeline span{background:#1c1a2e;color:#fff;border-radius:999px;padding:8px 14px}.pipeline b{align-self:center;color:#4f46e5}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.card{background:#fff;border:2px solid #1c1a2e;border-radius:20px;padding:20px;box-shadow:5px 5px 0 #1c1a2e;margin-bottom:22px}
+.card h2{font-family:Fraunces,serif;margin:0 0 6px;font-size:23px}.card p{color:#55526e;line-height:1.55;font-size:14px}
+label{font-weight:800;font-size:13px;display:block;margin:14px 0 6px}
+input,textarea,select{width:100%;padding:12px;border:2px solid #1c1a2e;border-radius:12px;font:inherit;background:#fff}textarea{min-height:110px;resize:vertical;line-height:1.55}
+.btn{border:2px solid #1c1a2e;background:#4f46e5;color:#fff;border-radius:999px;padding:12px 20px;font-weight:900;cursor:pointer;font:inherit}
+.btn.alt{background:#fff;color:#1c1a2e}.btn:active{transform:translateY(2px)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.doc{border:1.5px solid #d8d4c8;border-radius:14px;padding:13px 15px;margin:10px 0;background:#fbf9f4}
+.doc b{font-family:Fraunces,serif}.doc .meta{font-size:12px;color:#6b6884;font-family:"JetBrains Mono",monospace}
+.doc button{float:right;border:1.5px solid #1c1a2e;background:#fff;border-radius:8px;padding:4px 9px;font-weight:800;cursor:pointer}
+.sliderRow{display:grid;grid-template-columns:1fr 70px;gap:12px;align-items:center}
+input[type=range]{accent-color:#4f46e5;padding:0;border:0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.stat{background:#eef2ff;border:1.5px solid #c7d2fe;border-radius:14px;padding:12px;text-align:center}.stat b{font-family:Fraunces,serif;font-size:24px;display:block;color:#3730a3}.stat span{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#55526e}
+.chunk{border-left:4px solid #c7d2fe;background:#fbf9f4;border-radius:0 12px 12px 0;padding:11px 14px;margin:10px 0;font-size:14px;line-height:1.6}
+.chunk .meta{font-family:"JetBrains Mono",monospace;font-size:12px;color:#4f46e5;font-weight:700;margin-bottom:4px}
+mark{background:#fde68a;padding:0 2px;border-radius:3px}
+.scorebar{height:10px;background:#e5e1d8;border-radius:99px;overflow:hidden;margin:6px 0 2px}.scorebar i{display:block;height:100%;background:linear-gradient(90deg,#818cf8,#4f46e5);border-radius:99px;transition:width .4s}
+.answer{background:#1c1a2e;color:#f4f1ea;border-radius:16px;padding:18px;line-height:1.7}.answer .cite{color:#a5b4fc;font-family:"JetBrains Mono",monospace;font-size:12px;font-weight:700}
+.note{background:#fff7d6;border:2px solid #1c1a2e;border-radius:14px;padding:13px 15px;line-height:1.6;font-size:14px}
+.askRow{display:grid;grid-template-columns:1fr auto;gap:10px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.chip{border:1.5px solid #1c1a2e;background:#fff;border-radius:999px;padding:7px 13px;font-weight:700;cursor:pointer;font-size:13px}.chip:hover{background:#e0e7ff}
+.foot{text-align:center;padding:26px}.foot a{color:#4f46e5;font-weight:800}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,80px);background:#1c1a2e;color:#fff;padding:13px 20px;border-radius:999px;font-weight:800;transition:.25s;z-index:9}.toast.show{transform:translate(-50%,0)}
+@media(max-width:920px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.pill{display:none}.askRow{grid-template-columns:1fr}}
+</style></head><body>
+<header><div class="logo"><small>Ezsites · AI, explained by doing</small>Mini <span>RAG</span> Playground</div><div class="pill">100% in your browser</div></header>
+<main>
+<h1>How does AI answer<br>from <em>your documents?</em></h1>
+<p class="sub">This is Retrieval-Augmented Generation with the hood open. Add documents, watch them get split into <b>chunks</b>, ask a question, and see exactly which chunks get <b>retrieved</b> (BM25 ranking) and stitched into an answer with <b>citations</b>.</p>
+<div class="pipeline"><span>1 · Documents</span><b>→</b><span>2 · Chunking</span><b>→</b><span>3 · Index (BM25)</span><b>→</b><span>4 · Retrieve top-k</span><b>→</b><span>5 · Answer + citations</span></div>
+
+<div class="layout">
+<div>
+<section class="card"><h2>1 · Your documents</h2>
+<p>Three sample docs are preloaded. Paste your own text or upload .txt / .md files — everything stays on this device, nothing is uploaded anywhere.</p>
+<div id="docList"></div>
+<label>New document title</label><input id="newTitle" placeholder="e.g. My shop policy">
+<label>Document text</label><textarea id="newText" placeholder="Paste text here… (a few paragraphs work best)"></textarea>
+<div class="actions">
+<button class="btn" id="addDoc">+ Add document</button>
+<label class="btn alt" style="margin:0;display:inline-block">⬆ Upload .txt / .md<input type="file" id="fileIn" accept=".txt,.md,text/plain,text/markdown" multiple hidden></label>
+<button class="btn alt" id="resetDocs">Restore samples</button>
+</div></section>
+
+<section class="card"><h2>2 · Chunking controls</h2>
+<p>Real RAG systems split documents into overlapping chunks so a fact is never cut in half. Drag and watch the index rebuild.</p>
+<label>Chunk size (words)</label>
+<div class="sliderRow"><input type="range" id="chunkSize" min="30" max="220" step="10" value="90"><b id="chunkSizeVal">90</b></div>
+<label>Overlap (words)</label>
+<div class="sliderRow"><input type="range" id="overlap" min="0" max="60" step="5" value="20"><b id="overlapVal">20</b></div>
+<div class="stats">
+<div class="stat"><b id="stDocs">0</b><span>Documents</span></div>
+<div class="stat"><b id="stChunks">0</b><span>Chunks</span></div>
+<div class="stat"><b id="stVocab">0</b><span>Unique words</span></div>
+<div class="stat"><b id="stAvg">0</b><span>Avg chunk words</span></div>
+</div>
+<button class="btn alt" id="toggleChunks">Show all chunks</button>
+<div id="chunkList" style="display:none;margin-top:8px"></div>
+</section>
+</div>
+
+<div>
+<section class="card"><h2>3 · Ask a question</h2>
+<div class="askRow"><input id="question" placeholder="e.g. What is the refund policy?">
+<button class="btn" id="askBtn">Retrieve + Answer</button></div>
+<label>Chunks to retrieve (top-k)</label>
+<div class="sliderRow"><input type="range" id="topk" min="1" max="6" step="1" value="3"><b id="topkVal">3</b></div>
+<div class="chips" id="chips"></div>
+<div id="answerWrap" style="margin-top:18px"></div>
+<div id="results"></div>
+</section>
+
+<div class="note">🤝 <b>Honest note:</b> this is a client-side teaching demo, <b>not an LLM</b>. Retrieval here uses classic BM25 keyword ranking (real systems often use embedding vectors), and the "answer" is extractive — the most relevant sentences copied from your documents with citations. A production RAG system feeds these same retrieved chunks to a language model, which then writes a fluent answer. The retrieval half you see here is genuinely how it starts.</div>
+</div>
+</div>
+</main>
+<footer class="foot">Built by <a href="https://pushkar-portfolio-six.vercel.app" target="_blank" rel="noopener">Pushkar Mishra · Ezsites</a> — want a chatbot that answers from your business documents? Let's talk.</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const SAMPLES=[
+{title:"Ezsites — Services & Pricing",text:"Ezsites builds websites and software for local businesses in Patna and across India. A complete business website costs 4999 rupees as a limited portfolio offer. The website package includes a homepage, services page, photo gallery, Google Maps location, and a WhatsApp booking or ordering button. The site is deployed live on fast hosting and works on all mobile phones. Cab fleet owners can get a proper cab booking website for 7499 rupees, with vehicle listings, fare information, and WhatsApp enquiry buttons for each car. Custom software such as gym management systems, billing tools, and booking systems is priced after understanding the requirement. Every project starts with a free concept mockup, so the business owner sees a working sample before paying anything. Delivery for a standard website usually takes three to five working days after photos and details are shared."},
+{title:"Ezsites — Support & Refund Policy",text:"Support is available on WhatsApp and email, seven days a week, from 9 in the morning to 9 at night. Small text and photo updates are free for the first thirty days after launch. After that, a monthly care plan covers updates, backups, and security checks. If a project has not started, the advance payment is refunded in full within seven working days. Once design work has begun, the advance covers the work already done and is not refundable, but the client receives all completed files. If the delivered website has a technical fault, it is fixed free of charge. Domain and hosting charges paid to third parties follow those providers' own refund rules. To request support, message on WhatsApp with your business name and a screenshot of the issue."},
+{title:"Patna Local Business Guide",text:"Patna's busiest commercial areas include Boring Road, Bailey Road, Exhibition Road, and Kankarbagh. Salons, gyms, coaching institutes, sweet shops, and cab operators compete heavily on Google Maps reviews and Instagram presence. Most customers in Patna search on their phones and message on WhatsApp rather than filling website forms, so a visible WhatsApp button matters more than a contact page. Businesses near Patna Junction and the airport get steady traveller traffic, especially cab and hotel services. Festive seasons like Diwali and Chhath bring the highest footfall of the year, and shops that publish offers online a week early capture more orders. A simple website with correct timings, prices, and directions builds trust faster than a fancy design with outdated information."}];
+let docs=structuredClone(SAMPLES),chunks=[],vocab=new Set();
+const STOP=new Set("a an the is are was were be been to of in on for and or with at by from as it its this that these those i you he she we they my your our their me him her us them what which who whom when where why how do does did can could should would will shall may might not no yes if then than so such into about over under after before between".split(" "));
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function tokens(s){return s.toLowerCase().replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(w=>w.length>1&&!STOP.has(w))}
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2400)}
+function buildIndex(){
+ const size=+$("chunkSize").value,ov=Math.min(+$("overlap").value,size-10);
+ chunks=[];vocab=new Set();
+ docs.forEach((doc,di)=>{
+  const words=doc.text.trim().split(/\s+/).filter(Boolean);
+  let start=0,n=0;
+  if(!words.length)return;
+  while(start<words.length){
+   const slice=words.slice(start,start+size);
+   const toks=tokens(slice.join(" "));toks.forEach(t=>vocab.add(t));
+   const tf={};toks.forEach(t=>tf[t]=(tf[t]||0)+1);
+   chunks.push({doc:di,docTitle:doc.title,num:++n,text:slice.join(" "),tf,len:toks.length});
+   if(start+size>=words.length)break;
+   start+=size-ov;
+  }
+ });
+ // document frequency for BM25 idf
+ const df={};chunks.forEach(c=>Object.keys(c.tf).forEach(t=>df[t]=(df[t]||0)+1));
+ const N=chunks.length,avgLen=N?chunks.reduce((a,c)=>a+c.len,0)/N:0;
+ chunks.forEach(c=>c.avgLen=avgLen);
+ window._df=df;window._N=N;
+ $("stDocs").textContent=docs.length;$("stChunks").textContent=N;$("stVocab").textContent=vocab.size;
+ $("stAvg").textContent=N?Math.round(chunks.reduce((a,c)=>a+c.text.split(/\s+/).length,0)/N):0;
+ renderDocs();renderChunks();
+}
+function renderDocs(){
+ $("docList").innerHTML=docs.map((d,i)=>'<div class="doc"><button data-del="'+i+'" title="Remove document">✕</button><b>'+esc(d.title)+'</b><div class="meta">'+d.text.trim().split(/\s+/).length+' words · '+chunks.filter(c=>c.doc===i).length+' chunks</div><div style="font-size:13px;color:#55526e;margin-top:5px">'+esc(d.text.slice(0,140))+'…</div></div>').join("")||'<p>No documents yet — add one below.</p>';
+ document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{docs.splice(+b.dataset.del,1);buildIndex();toast("Document removed, index rebuilt")});
+}
+function renderChunks(){
+ $("chunkList").innerHTML=chunks.map(c=>'<div class="chunk"><div class="meta">['+esc(c.docTitle)+', chunk '+c.num+'] · '+c.text.split(/\s+/).length+' words</div>'+esc(c.text)+'</div>').join("");
+}
+function bm25(query){
+ const q=[...new Set(tokens(query))];const k1=1.5,b=0.75,df=window._df||{},N=window._N||1;
+ return chunks.map(c=>{
+  let score=0;const hits=[];
+  q.forEach(t=>{const f=c.tf[t]||0;if(!f)return;hits.push(t);
+   const idf=Math.log(1+(N-(df[t]||0)+0.5)/((df[t]||0)+0.5));
+   score+=idf*(f*(k1+1))/(f+k1*(1-b+b*(c.len/(c.avgLen||1))))});
+  return{chunk:c,score,hits};
+ }).filter(r=>r.score>0).sort((a,b2)=>b2.score-a.score);
+}
+function highlight(text,terms){
+ let out=esc(text);
+ terms.forEach(t=>{out=out.replace(new RegExp("\\b("+t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")\\b","gi"),"<mark>$1</mark>")});
+ return out;
+}
+function extractiveAnswer(results,query){
+ const q=new Set(tokens(query));const picked=[];
+ results.forEach(r=>{
+  const sentences=r.chunk.text.match(/[^.!?]+[.!?]+/g)||[r.chunk.text];
+  const scored=sentences.map(s=>({s:s.trim(),score:tokens(s).filter(t=>[...q].some(w=>t===w||(Math.min(t.length,w.length)>=5&&(t.startsWith(w)||w.startsWith(t))))).length+(/^[A-Z0-9"']/.test(s.trim())?1:0)})).sort((a,b)=>b.score-a.score);
+  if(scored[0]&&scored[0].score>0)picked.push({text:scored[0].s,cite:"["+r.chunk.docTitle+", chunk "+r.chunk.num+"]"});
+ });
+ return picked.slice(0,3);
+}
+function ask(){
+ const q=$("question").value.trim();
+ if(!q)return toast("Pehle ek sawaal likho 🙂");
+ if(!chunks.length)return toast("Add at least one document first");
+ const k=+$("topk").value,all=bm25(q),top=all.slice(0,k);
+ if(!top.length){
+  $("answerWrap").innerHTML='<div class="answer">No chunk matched those keywords. In a real RAG system the model would (ideally) say "I don\'t know" instead of making something up — that honesty is the whole point of grounding answers in retrieved text. Try different words from the documents.</div>';
+  $("results").innerHTML="";return;
+ }
+ const ans=extractiveAnswer(top,q);
+ $("answerWrap").innerHTML='<label style="margin-top:0">Extractive answer (sentences copied from retrieved chunks)</label><div class="answer">'
+  +ans.map(a=>esc(a.text)+' <span class="cite">'+esc(a.cite)+'</span>').join(" ")+'</div>';
+ const max=top[0].score;
+ $("results").innerHTML='<label>Retrieved chunks — BM25 scores</label>'+top.map((r,i)=>
+  '<div class="chunk"><div class="meta">#'+(i+1)+' · ['+esc(r.chunk.docTitle)+', chunk '+r.chunk.num+'] · score '+r.score.toFixed(2)+' · matched: '+r.hits.join(", ")+'</div>'
+  +'<div class="scorebar"><i style="width:'+Math.round(r.score/max*100)+'%"></i></div>'
+  +highlight(r.chunk.text,r.hits)+'</div>').join("")
+  +(all.length>k?'<p style="font-size:13px;color:#55526e">…and '+(all.length-k)+' more chunk(s) scored lower and were not sent to the answer step. That cut-off is the "top-k" you control above.</p>':"");
+}
+$("addDoc").onclick=()=>{
+ const text=$("newText").value.trim();if(text.split(/\s+/).length<15)return toast("Thoda aur text daalo — at least ~15 words");
+ docs.push({title:$("newTitle").value.trim()||"Untitled document "+(docs.length+1),text});
+ $("newTitle").value="";$("newText").value="";buildIndex();toast("Document added & indexed ✓");
+};
+$("fileIn").addEventListener("change",e=>{
+ [...e.target.files].forEach(f=>{const r=new FileReader();r.onload=()=>{docs.push({title:f.name.replace(/\.(txt|md)$/i,""),text:String(r.result)});buildIndex();toast("Loaded "+f.name)};r.readAsText(f)});
+ e.target.value="";
+});
+$("resetDocs").onclick=()=>{docs=structuredClone(SAMPLES);buildIndex();toast("Sample docs restored")};
+[["chunkSize","chunkSizeVal"],["overlap","overlapVal"],["topk","topkVal"]].forEach(([id,out])=>{
+ $(id).addEventListener("input",()=>{$(out).textContent=$(id).value;if(id!=="topk")buildIndex()});
+});
+$("toggleChunks").onclick=()=>{const el=$("chunkList"),open=el.style.display!=="none";el.style.display=open?"none":"block";$("toggleChunks").textContent=open?"Show all chunks":"Hide chunks"};
+$("askBtn").onclick=ask;
+$("question").addEventListener("keydown",e=>{if(e.key==="Enter")ask()});
+const EXAMPLES=["What is the refund policy?","How much does a cab booking website cost?","When is support available?","Which areas of Patna are busiest for business?","What does the website package include?"];
+$("chips").innerHTML=EXAMPLES.map(q=>'<button class="chip">'+q+'</button>').join("");
+document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{$("question").value=c.textContent;ask()});
+buildIndex();
+$("question").value="What is the refund policy?";ask();
+</script></body></html>
